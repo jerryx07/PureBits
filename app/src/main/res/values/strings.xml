@@ -193,6 +193,8 @@
     <string name="widget_preview_title">Song title</string>
     <string name="widget_preview_artist">Artist</string>
     <string name="widget_pill_label">Now playing 4×1</string>
+    <string name="widget_monochrome_label">Monochrome 4×1</string>
+    <string name="widget_monochrome_description">Black-and-white album art, song title, artist, and playback controls.</string>
     <string name="widget_pill_description">The track with Like, Shuffle and playback controls, in a single row.</string>
     <string name="widget_preview_pill">Song title - Artist</string>
     <string name="download_quality">Download quality</string>

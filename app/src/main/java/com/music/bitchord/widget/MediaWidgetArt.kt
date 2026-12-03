@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -167,6 +169,32 @@ internal object MediaWidgetArt {
         composites[circleKey(key, sizePx)]?.takeIf { !it.isRecycled }
 
     private fun circleKey(key: String, sizePx: Int) = "circle|$key|$sizePx"
+
+    fun peekMonochrome(url: String, sizePx: Int): Bitmap? =
+        composites["mono|$sizePx|$url"]?.takeIf { !it.isRecycled }
+
+    suspend fun monochrome(context: Context, url: String, sizePx: Int): Bitmap? {
+        peekMonochrome(url, sizePx)?.let { return it }
+        if (isCoolingOff(url)) return null
+        val cover = loadArtwork(context, url, sizePx) ?: run {
+            failures[url] = SystemClock.elapsedRealtime()
+            return null
+        }
+        val scale = sizePx.toFloat() / minOf(cover.width, cover.height)
+        val crop = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((sizePx - cover.width * scale) / 2f, (sizePx - cover.height * scale) / 2f)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(crop) }
+            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        }
+        val result = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val side = sizePx.toFloat()
+        Canvas(result).drawRoundRect(0f, 0f, side, side, side / 6f, side / 6f, paint)
+        composites.put("mono|$sizePx|$url", result)
+        return result
+    }
 
     /**
      * The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule,

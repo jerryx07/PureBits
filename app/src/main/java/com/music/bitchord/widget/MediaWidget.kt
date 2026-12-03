@@ -130,6 +130,7 @@ abstract class MediaWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val app = context.applicationContext
             MediaWidgetPill.refresh(app)
+            MediaWidgetMonochrome.refresh(app)
             scope.launch {
                 val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return@launch
                 for ((provider, fallbackWidthDp) in PROVIDERS) {
@@ -229,11 +230,22 @@ abstract class MediaWidget : AppWidgetProvider() {
         ): RemoteViews {
             val layout =
                 if (size.wide) R.layout.widget_media_wide else R.layout.widget_media_compact
-            val views = RemoteViews(context.packageName, layout)
-            art?.let { views.setImageViewBitmap(R.id.widget_art, it) }
+            return transportViews(context, snapshot, layout, size.wide, art)
+        }
 
-            // Both layouts carry the title; only the wide one has room for the
-            // artist beneath it.
+        internal fun transportViews(
+            context: Context,
+            snapshot: MediaWidgetSnapshot,
+            layout: Int,
+            showArtist: Boolean,
+            art: Bitmap?,
+        ): RemoteViews {
+            val views = RemoteViews(context.packageName, layout)
+            if (art == null && layout == R.layout.widget_media_monochrome) {
+                views.setImageViewResource(R.id.widget_art, R.drawable.widget_monochrome_cover)
+            } else {
+                views.setImageViewBitmap(R.id.widget_art, art)
+            }
             views.setTextViewText(
                 R.id.widget_title,
                 if (snapshot.hasTrack) {
@@ -242,7 +254,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                     context.getString(R.string.widget_nothing_played)
                 },
             )
-            if (size.wide) {
+            if (showArtist) {
                 views.setTextViewText(R.id.widget_artist, snapshot.artist)
                 views.setViewVisibility(
                     R.id.widget_artist,
